@@ -188,7 +188,7 @@ function ipa_gc_form_field_recipient_html( $product ) {
 
 	if ( $product->is_sold_individually() ) { ?>
         <div class="wc_gc_field wc_gc_giftcard_to form-row">
-            <label for="wc_gc_giftcard_to"><?php esc_html_e( 'Recipient’s full name', 'woocommerce-gift-cards' ); ?>
+            <label for="wc_gc_giftcard_to"><?php esc_html_e( 'Recipient’s IPA Course account email address', 'woocommerce-gift-cards' ); ?>
                 <abbr class="required"
                       title="Required field"><?php echo esc_html_x( '*', 'character, indicating a required field', 'woocommerce-gift-cards' ); ?></abbr>
             </label>
@@ -198,7 +198,7 @@ function ipa_gc_form_field_recipient_html( $product ) {
         </div>
 	<?php } else { ?>
         <div class="wc_gc_field wc_gc_giftcard_to_multiple form-row">
-            <label for="wc_gc_giftcard_to_multiple"><?php esc_html_e( 'Recipient’s full name', 'woocommerce-gift-cards' ); ?>
+            <label for="wc_gc_giftcard_to_multiple"><?php esc_html_e( 'Recipient’s IPA Course account email address', 'woocommerce-gift-cards' ); ?>
                 <abbr class="required"
                       title="Required field"><?php echo esc_html_x( '*', 'character, indicating a required field', 'woocommerce-gift-cards' ); ?></abbr>
             </label>
@@ -236,7 +236,7 @@ function ipa_gc_form_field_sender_html( $product ) {
 
 	?>
     <div class="wc_gc_field wc_gc_giftcard_from form-row">
-        <label for="wc_gc_giftcard_from"><?php esc_html_e( 'Recipient’s IPA Course account email address', 'woocommerce-gift-cards' ); ?>
+        <label for="wc_gc_giftcard_from"><?php esc_html_e( 'Your name', 'woocommerce-gift-cards' ); ?>
             <abbr class="required"
                   title="Required field"><?php echo esc_html_x( '*', 'character, indicating a required field', 'woocommerce-gift-cards' ); ?></abbr>
         </label>
