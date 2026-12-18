@@ -1,5 +1,16 @@
 <?php
 /**
+ * Early-Bird / Super Early-Bird discounts (dollars off the regular Arlo price).
+ * Display only — the actual discounts applied at checkout are configured in Arlo.
+ */
+if ( ! defined( 'IPA_EARLY_BIRD_DISCOUNT' ) ) {
+    define( 'IPA_EARLY_BIRD_DISCOUNT', 75 );
+}
+if ( ! defined( 'IPA_SUPER_EARLY_BIRD_DISCOUNT' ) ) {
+    define( 'IPA_SUPER_EARLY_BIRD_DISCOUNT', 150 );
+}
+
+/**
  * Generates an early bird widget displaying the unique offers for specified IPA Arlo events.
  *
  * @param array $atts {
@@ -161,29 +172,23 @@ function ipa_early_bird_widget( $atts ) {
         $regular_price_post_id = false;
 
         if ( count( $offers ) > 0 ) :
-            $seen = [];
             $regular_offer = false;
 
-            foreach ( $offers as $offer_data ) :
-                $amount = floatval( $offer_data['amount'] );
-                if ( $amount <= 0 ) :
-                    continue;
+            // Offers are ordered by event start date ASC. Use the furthest-out event's price so a
+            // price increase in Arlo shows as soon as new events carry it, rather than waiting for
+            // older events still at the previous price to drop out of the feed.
+            foreach ( array_reverse( $offers ) as $offer_data ) :
+                if ( floatval( $offer_data['amount'] ) > 0 ) :
+                    $regular_offer = $offer_data;
+                    break;
                 endif;
-
-                if ( isset( $seen[ $amount ] ) ) :
-                    continue;
-                endif;
-
-                $seen[ $amount ] = true;
-                $regular_offer = $offer_data;
-                break;
             endforeach;
 
             if ( $regular_offer ) :
                 $regular_price = floatval( $regular_offer['amount'] );
                 $regular_price_post_id = intval( $regular_offer['post_id'] );
-                $early_bird = $regular_price - 50;
-                $super_bird = $regular_price - 100;
+                $early_bird = $regular_price - IPA_EARLY_BIRD_DISCOUNT;
+                $super_bird = $regular_price - IPA_SUPER_EARLY_BIRD_DISCOUNT;
             endif;
         endif;
 
@@ -238,3 +243,108 @@ function ipa_early_bird_widget( $atts ) {
 }
 
 add_shortcode( 'ipa_early_bird', 'ipa_early_bird_widget' );
+
+/**
+ * Current regular price for an Arlo template code, taken from the furthest-out
+ * scheduled event (same rule as the early bird widget).
+ *
+ * @param string $template_code Arlo template code, e.g. "DFA".
+ * @return float|false
+ */
+function ipa_get_course_regular_price( $template_code ) {
+    $events = get_posts( array(
+            'post_type'        => 'ipa_arlo_events',
+            'post_status'      => 'publish',
+            'posts_per_page'   => - 1,
+            'fields'           => 'ids',
+            'suppress_filters' => false,
+            'meta_key'         => 'startdatetime',
+            'orderby'          => 'meta_value',
+            'order'            => 'DESC',
+            'meta_query'       => array(
+                    array(
+                            'key'     => 'templatecode',
+                            'value'   => $template_code,
+                            'compare' => '=',
+                    ),
+            ),
+    ) );
+
+    foreach ( $events as $id ) :
+        $offers = get_field( 'advertisedoffers', $id );
+        if ( ! is_array( $offers ) ) :
+            continue;
+        endif;
+
+        foreach ( $offers as $offer ) :
+            $amount = floatval( $offer['offeramount']['amounttaxexclusive'] ?? 0 );
+            if ( $amount > 0 ) :
+                return $amount;
+            endif;
+        endforeach;
+    endforeach;
+
+    return false;
+}
+
+/**
+ * Formats a dollar amount without trailing ".00" (e.g. "$725", "$347.50").
+ */
+function ipa_format_price( $amount ) {
+    $decimals = ( floor( $amount ) == $amount ) ? 0 : 2;
+
+    return '$' . number_format( $amount, $decimals );
+}
+
+/**
+ * [ipa_price_info template="DFA"]
+ * Outputs "Super Early-Bird Price: $650 / Early-Bird Price: $725 / Regular Price: $800"
+ * using the current Arlo price. Add regular_only="true" to show only the regular price.
+ * Outputs nothing when the course has no scheduled events in Arlo.
+ */
+function ipa_price_info_shortcode( $atts ) {
+    $atts = shortcode_atts( array(
+            'template'     => '',
+            'regular_only' => false,
+    ), $atts );
+
+    $template = trim( $atts['template'] );
+    if ( '' === $template ) :
+        return '';
+    endif;
+
+    $regular = ipa_get_course_regular_price( $template );
+    if ( ! $regular ) :
+        return '';
+    endif;
+
+    if ( filter_var( $atts['regular_only'], FILTER_VALIDATE_BOOLEAN ) ) :
+        return esc_html( 'Regular Price: ' . ipa_format_price( $regular ) );
+    endif;
+
+    return esc_html( sprintf(
+            'Super Early-Bird Price: %s / Early-Bird Price: %s / Regular Price: %s',
+            ipa_format_price( $regular - IPA_SUPER_EARLY_BIRD_DISCOUNT ),
+            ipa_format_price( $regular - IPA_EARLY_BIRD_DISCOUNT ),
+            ipa_format_price( $regular )
+    ) );
+}
+
+add_shortcode( 'ipa_price_info', 'ipa_price_info_shortcode' );
+
+/**
+ * [ipa_discount tier="super"] → "$150", [ipa_discount tier="early"] → "$75"
+ * For use in "Register early and save ..." copy so it follows the discount constants.
+ */
+function ipa_discount_shortcode( $atts ) {
+    $atts = shortcode_atts( array( 'tier' => 'early' ), $atts );
+
+    // Editors paste curly quotes (tier=”super”), which WP's attribute parser keeps as part of the value.
+    $tier = strtolower( trim( html_entity_decode( $atts['tier'], ENT_QUOTES, 'UTF-8' ), " \t\"'“”‘’″" ) );
+
+    $amount = ( 'super' === $tier ) ? IPA_SUPER_EARLY_BIRD_DISCOUNT : IPA_EARLY_BIRD_DISCOUNT;
+
+    return esc_html( ipa_format_price( $amount ) );
+}
+
+add_shortcode( 'ipa_discount', 'ipa_discount_shortcode' );
